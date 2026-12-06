@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.vercel/
+.npm-cache/
+.verify-tmp/
+.env
+.env*.local
+*.tsbuildinfo
+.DS_Store
+._*
+__MACOSX/
+longtail-pulse-brief.md
+data/pulse/*.json
+!.env.example

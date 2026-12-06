@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(880px 420px at 0% -8%, rgba(202, 128, 255, 0.2), transparent 58%),
+    radial-gradient(640px 360px at 100% 0%, rgba(165, 208, 113, 0.1), transparent 52%),
+    #140f18;
+  color: #f0eaf6;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+::selection {
+  background: #ca80ff;
+  color: #140f18;
+}
+
+:focus-visible {
+  outline: 2px solid #ca80ff;
+  outline-offset: 2px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.88);
+}
+
+.swell-drift {
+  animation: swell 22s linear infinite;
+}
+
+.pulse-draw {
+  stroke-dasharray: 180;
+  stroke-dashoffset: 180;
+  animation: draw 2.8s ease-out infinite;
+}
+
+.step-rise {
+  animation: rise 0.6s ease both;
+}
+
+@keyframes swell {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes draw {
+  0% { stroke-dashoffset: 180; }
+  45%, 100% { stroke-dashoffset: 0; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swell-drift,
+  .pulse-draw,
+  .step-rise {
+    animation: none;
+  }
+  .pulse-draw { stroke-dashoffset: 0; }
+}

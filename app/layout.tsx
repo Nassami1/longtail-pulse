@@ -25,7 +25,7 @@ function Header() {
         <nav className="flex flex-wrap items-center gap-2">
           <a className={btn} href={GH}><FolderGit2 {...ic} />GitHub</a>
           <a className={btn} href="/docs"><BookOpen {...ic} />Docs</a>
-          <a className={btn} href={TG}><Send {...ic} />Telegram Bot</a>
+          <a className={btn} href={TG} target="_blank" rel="noopener noreferrer"><Send {...ic} />Telegram Bot</a>
           <a className="inline-flex items-center gap-1.5 rounded-full bg-pulse px-3 py-1.5 text-sm font-semibold text-ink" href="/pulse"><LayoutDashboard {...ic} />Dashboard</a>
         </nav>
       </div>

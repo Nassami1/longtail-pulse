@@ -31,6 +31,7 @@ export default function Docs() {
       <section className={box}>
         <h2 className={heading}><Database {...ic} />Data sources</h2>
         <p className={copy}>CoinGecko Pro Onchain API, with network id solana. The digest reads trending pools, new pools, and daily candles. Every figure carries an endpoint, a fetch time, and a raw snippet citation.</p>
+        <p className={copy}>Premium strip: Solana leg from the onchain token endpoint for each Solana mint, global leg from coins markets for BTC and the underlying equities (RWA endpoint returns rwa not found, so markets is the reference). Premium is (Solana minus global) divided by global.</p>
       </section>
       <section className={box}>
         <h2 className={heading}><Sigma {...ic} />Methodology</h2>

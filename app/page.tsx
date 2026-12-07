@@ -41,7 +41,7 @@ export default function Home() {
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <a href="/pulse" className="inline-flex items-center gap-1.5 rounded-full bg-pulse px-5 py-2.5 font-semibold text-ink"><LayoutDashboard {...ic} />Open Dashboard</a>
-          <a href={TG} className="inline-flex items-center gap-1.5 rounded-full border border-muted px-5 py-2.5 hover:border-pulse"><Send {...ic} />Telegram Bot</a>
+          <a href={TG} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-muted px-5 py-2.5 hover:border-pulse"><Send {...ic} />Telegram Bot</a>
         </div>
       </section>
 

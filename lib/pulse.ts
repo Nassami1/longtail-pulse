@@ -1,7 +1,7 @@
 import { existsSync } from "fs";
 import path from "path";
 import { cgGet, newSolanaPools, trendingSolanaPools } from "./coingecko";
-import { replayTrending } from "./fixtures";
+import { replayLogos, replayTrending } from "./fixtures";
 import { fmtBig, fmtUsd } from "./format";
 import { officialLogo } from "./logos";
 
@@ -66,8 +66,15 @@ function fromGecko(json: any, trendingIds: Set<string>, endpoint = "/onchain/net
     const a = p.attributes ?? {};
     const tokenId = p.relationships?.base_token?.data?.id;
     const sym = tokens[tokenId] ?? (a.name ?? "?").split(" /")[0];
-    const chg = Number(a.price_change_percentage?.h24 ?? 0);
-    const vol = Number(a.volume_usd?.h24 ?? 0);
+    // Percent fields can arrive as strings; "12.8" parses, "12,8%" or "n/a" would not.
+    // h24 only: h6/h1 are different windows and must never feed the 24h display.
+    const rawChg = a.price_change_percentage?.h24;
+    const chg = typeof rawChg === "string" ? Number(rawChg.replace("%", "").replace(",", ".")) : Number(rawChg ?? 0);
+    const vol = Number(a.volume_usd?.h24 ?? a.volume_usd ?? 0);
+    // Price must be the USD print of THIS pool, not the quote token. Pool payloads carry
+    // base_token_price_usd (pool-specific) and sometimes quote_token_price_usd (e.g. WBTC);
+    // reading the quote leg shows the wrong asset's price on the row.
+    const priceUsd = a.base_token_price_usd ?? a.price_in_usd;
     const h1 = a.transactions?.h1 ?? {};
     const buys = Number(h1.buys ?? 0);
     const sells = Number(h1.sells ?? 0);
@@ -75,7 +82,7 @@ function fromGecko(json: any, trendingIds: Set<string>, endpoint = "/onchain/net
     return {
       symbol: sym,
       name: hollow,
-      price: fmtUsd(Number(a.price_in_usd ?? a.base_token_price_usd ?? NaN)),
+      price: fmtUsd(Number(priceUsd ?? NaN)),
       chg24h: chg,
       volume24h: vol,
       liquidity: Number(a.reserve_in_usd ?? 0),
@@ -114,7 +121,7 @@ export async function buildDigest(): Promise<{ date: string; items: Mover[]; sou
     // rank movers by 24h change × volume
     const items = rows
       .sort((a, b) => Math.abs(b.chg24h) * b.volume24h - Math.abs(a.chg24h) * a.volume24h)
-      .map((m, i) => ({ ...m, rank: i + 1, why: whyMoved(m), quoted: true }));
+      .map((m, i) => ({ ...m, rank: i + 1, logo: m.logo ?? replayLogos[m.symbol] ?? null, why: whyMoved({ ...m, logo: m.logo ?? replayLogos[m.symbol] ?? null }), quoted: true }));
     return { date, items, source: "replay" };
   }
   const [trend, fresh] = await Promise.allSettled([trendingSolanaPools(), newSolanaPools()]);
@@ -188,8 +195,9 @@ export async function lookupSymbol(raw: string): Promise<Mover> {
   const found = fromGecko(replayTrending, new Set(), "fixtures:replayTrending")
     .find((r) => r.symbol.toUpperCase() === symbol);
   if (found) {
-    const hit = { ...found, insight: "replay fixture" };
+    const hit = { ...found, insight: "replay fixture", logo: found.logo ?? replayLogos[found.symbol] ?? null };
     return { ...hit, rank: 11, why: whyMoved(hit), quoted: true };
   }
-  return unquoted(symbol);
+  const noPool = unquoted(symbol);
+  return { ...noPool, logo: replayLogos[symbol] ?? null };
 }

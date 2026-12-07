@@ -42,3 +42,9 @@ export const newSolanaPools = () =>
   cgGet(`${NET}/new_pools?include=base_token&page=1`);
 export const poolCandles7d = (poolAddress: string) =>
   cgGet(`${NET}/pools/${poolAddress}/ohlcv/day?limit=7`);
+export const solanaToken = (mint: string) =>
+  cgGet(`${NET}/tokens/${mint}`);
+export const globalMarkets = (ids: string[]) =>
+  cgGet(`/coins/markets?vs_currency=usd&ids=${ids.join(",")}`);
+export const rwa = (id: string) =>
+  cgGet(`/rwas/${id}`);

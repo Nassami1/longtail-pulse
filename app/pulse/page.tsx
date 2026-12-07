@@ -3,8 +3,19 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Copy, ImageOff, Plus, Share2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { postFor, postForDigest, xIntent, type PostItem } from "@/lib/posts";
+import { fmtBig, fmtUsd } from "@/lib/format";
 
 const ic = { size: 16, strokeWidth: 2, "aria-hidden": true } as const;
+
+type PremiumRow = {
+  symbol: string;
+  label: string;
+  solUsd: number | null;
+  globalUsd: number | null;
+  premiumBps: number | null;
+  solVol24h: number | null;
+  citations: { endpoint: string; fetchedAt: string; snippet: string }[];
+};
 
 type Item = PostItem & {
   name: string;
@@ -31,6 +42,8 @@ function PulseInner() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [premium, setPremium] = useState<{ rows: PremiumRow[]; source: string } | null>(null);
+  const [premiumError, setPremiumError] = useState<string | null>(null);
   const [custom, setCustom] = useState<Item | null>(null);
   const [symbol, setSymbol] = useState("");
   const [symbolNote, setSymbolNote] = useState<string | null>(null);
@@ -58,6 +71,21 @@ function PulseInner() {
     history.replaceState(null, "", u);
     return () => { cancel = true; };
   }, [date]);
+
+  // Premium strip: independent fetch, never blocks the digest.
+  useEffect(() => {
+    let cancel = false;
+    setPremium(null);
+    setPremiumError(null);
+    fetch("/api/premium")
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error("premium unavailable");
+        if (!cancel) setPremium(j);
+      })
+      .catch((e) => { if (!cancel) setPremiumError(e instanceof Error ? e.message : "premium unavailable"); });
+    return () => { cancel = true; };
+  }, []);
 
   useEffect(() => { setOrigin(location.origin); }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
@@ -166,6 +194,8 @@ function PulseInner() {
         </div>
       </div>
 
+      <PremiumStrip premium={premium} error={premiumError} />
+
       <form onSubmit={addCustom} className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-muted/70 bg-panel px-4 py-3">
         <label htmlFor="custom-symbol" className="text-sm text-muted">11th symbol</label>
         <input id="custom-symbol" value={symbol} maxLength={12} placeholder="JTO"
@@ -213,8 +243,57 @@ function PulseInner() {
   );
 }
 
-function Logo({ symbol, src }: { symbol: string; src: string | null }) {
-  const [missing, setMissing] = useState(!src);
+function PremiumStrip({ premium, error }: { premium: { rows: PremiumRow[]; source: string } | null; error: string | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="mt-5 overflow-x-auto rounded-2xl border border-muted/70 bg-panel p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold tracking-tight">Solana vs global — premium</h2>
+          <p className="text-xs text-muted">Same asset, Solana print vs global reference (CoinGecko).</p>
+        </div>
+        <button className="text-xs text-muted underline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {open ? "Hide citations" : "Show citations"}
+        </button>
+      </div>
+      {error && <p className="mt-2 text-sm text-pulse">{error}</p>}
+      {!error && !premium && <p className="mt-2 text-sm text-muted">Loading premium...</p>}
+      {premium && (
+        <>
+          <div className="num mt-3 grid min-w-[640px] grid-cols-[1fr_repeat(4,minmax(7rem,1fr))] gap-2 text-sm">
+            <span className="text-xs uppercase tracking-wide text-muted">Asset</span>
+            <span className="text-right text-xs uppercase tracking-wide text-muted">Solana</span>
+            <span className="text-right text-xs uppercase tracking-wide text-muted">Global</span>
+            <span className="text-right text-xs uppercase tracking-wide text-muted">Premium</span>
+            <span className="text-right text-xs uppercase tracking-wide text-muted">SOL vol 24h</span>
+            {premium.rows.map((r) => {
+              const prem = r.premiumBps == null ? null : r.premiumBps / 100;
+              return [
+                <span key={`${r.symbol}-s`} className="font-semibold tracking-tight">{r.symbol} <span className="font-normal text-muted">{r.label}</span></span>,
+                <span key={`${r.symbol}-sol`} className="text-right">{r.solUsd == null ? "n/a" : fmtUsd(r.solUsd)}</span>,
+                <span key={`${r.symbol}-g`} className="text-right">{r.globalUsd == null ? "n/a" : fmtUsd(r.globalUsd)}</span>,
+                <span key={`${r.symbol}-p`} className={`text-right font-semibold ${prem == null ? "text-muted" : prem >= 0 ? "text-lime" : "text-pulse"}`}>
+                  {prem == null ? "n/a" : `${prem >= 0 ? "+" : ""}${prem.toFixed(2)}%`}
+                </span>,
+                <span key={`${r.symbol}-v`} className="text-right">{r.solVol24h == null ? "n/a" : fmtBig(r.solVol24h)}</span>,
+              ];
+            })}
+          </div>
+          {open && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {premium.rows.flatMap((r, i) => r.citations.map((c, j) => (
+                <span key={`${i}-${j}`} title={`${c.fetchedAt} ${c.snippet}`} className="rounded-full border border-muted/70 px-2 py-0.5 text-xs text-muted">{r.symbol}: {c.endpoint}</span>
+              )))}
+            </div>
+          )}
+          <p className="mt-2 text-xs text-muted">Premiums move with liquidity and market hours; informational only. Source: {premium.source}.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Logo({ symbol, src }: { symbol: string; src: string | null }) {  const [missing, setMissing] = useState(!src);
   if (missing) {
     return (
       <span className="inline-flex h-7 shrink-0 items-center gap-1 text-xs font-normal text-muted" title={`No logo for ${symbol}`}>

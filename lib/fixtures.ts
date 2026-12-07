@@ -43,8 +43,24 @@ export const replayTrending = {
     },
   ],
   included: [
-    { id: "sol_BONK", attributes: { symbol: "BONK", name: "Bonk" } },
-    { id: "sol_WOJAK", attributes: { symbol: "WOJAK", name: "Wojak" } },
-    { id: "sol_JTO", attributes: { symbol: "JTO", name: "Jito" } },
+    { id: "sol_BONK", attributes: { symbol: "BONK", name: "Bonk", image_url: "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587" } },
+    { id: "sol_WOJAK", attributes: { symbol: "WOJAK", name: "Wojak", image_url: "https://coin-images.coingecko.com/coins/images/29856/large/wojak.png?1696528782" } },
+    { id: "sol_JTO", attributes: { symbol: "JTO", name: "Jito", image_url: "https://coin-images.coingecko.com/coins/images/33228/large/jto.png?1701137022" } },
   ],
+};
+
+// Official CoinGecko images for every replay-digest symbol, so the dashboard
+// and card images show the right logo even in DEMO_MODE=replay (no invented art).
+export const replayLogos: Record<string, string> = {
+  BONK: "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587",
+  WOJAK: "https://coin-images.coingecko.com/coins/images/29856/large/wojak.png?1696528782",
+  POPCAT: "https://coin-images.coingecko.com/coins/images/33760/large/image.jpg?1702964227",
+  WIF: "https://coin-images.coingecko.com/coins/images/33566/large/dogwifhat.jpg?1702499428",
+  MYRO: "https://coin-images.coingecko.com/coins/images/32878/large/photo_2026-06-22_19-15-07.jpg?1782207391",
+  JUP: "https://coin-images.coingecko.com/coins/images/10351/large/logo512.png?1696510352",
+  PYTH: "https://coin-images.coingecko.com/coins/images/31924/large/pyth.png?1701245725",
+  ORCA: "https://coin-images.coingecko.com/coins/images/17547/large/Orca_Logo.png?1696517083",
+  RAY: "https://coin-images.coingecko.com/coins/images/13928/large/PSigc4ie_400x400.jpg?1696513668",
+  BOME: "https://coin-images.coingecko.com/coins/images/36071/large/bome.png?1710407255",
+  JTO: "https://coin-images.coingecko.com/coins/images/33228/large/jto.png?1701137022",
 };

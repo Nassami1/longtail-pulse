@@ -7,7 +7,8 @@ const copy = "mt-3 max-w-prose text-base leading-relaxed text-paper/85";
 
 export default function Docs() {
   return (
-    <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
+    <div>
+    <div className="grid min-w-0 items-stretch gap-4 sm:grid-cols-2">
       <header className={`${box} sm:col-span-2`}>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-pulse">Reference</p>
         <h1 className="mt-2 text-4xl font-bold tracking-tight">Docs</h1>
@@ -39,11 +40,12 @@ export default function Docs() {
         <h2 className={heading}><KeyRound {...ic} />API key hygiene</h2>
         <p className={copy}>The CoinGecko key lives on the server only, in the Pro request header. It is never shipped to the browser or returned by any API.</p>
       </section>
-      <section className={box}>
+      <section className={`${box} sm:col-span-2`}>
         <h2 className={heading}><Clock {...ic} />Cron</h2>
         <p className={copy}>Vercel runs the pulse job at 07:00 UTC. The request must carry the cron secret. The job writes one JSON file per day and keeps the last 30 days.</p>
       </section>
-      <p className="px-1 text-base text-muted">Data by <a className="underline" href="https://brand.coingecko.com/resources/attribution-guide">CoinGecko</a>. Informational only, not financial advice.</p>
+    </div>
+    <p className="mt-4 px-1 text-base text-muted">Data by <a className="underline" href="https://brand.coingecko.com/resources/attribution-guide">CoinGecko</a>. Informational only, not financial advice.</p>
     </div>
   );
 }

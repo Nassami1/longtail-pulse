@@ -1,29 +1,14 @@
-import { Clock, Database, Image, KeyRound, Megaphone, ScanSearch, Send, Sigma, Tag, TextSearch } from "lucide-react";
+import { Clock, Database, Image, KeyRound, Send, Sigma, Tag } from "lucide-react";
 
 const ic = { size: 16, strokeWidth: 2, "aria-hidden": true } as const;
 const box = "rounded-2xl border border-pulse/40 bg-panel p-5 sm:p-6";
 const heading = "flex items-center gap-2 text-2xl font-bold tracking-tight";
 const copy = "mt-3 max-w-prose text-base leading-relaxed text-paper/85";
 
-const steps = [
-  { icon: ScanSearch, title: "Scan", text: "Rank Solana onchain pools based on the absolute 24 hour change multiplied by volume." },
-  { icon: TextSearch, title: "Explain", text: "Provide a single line for each token explaining the reason for its movement, with references to the specific CoinGecko data fields used." },
-  { icon: Megaphone, title: "Publish", text: "Generate a post for X or Telegram, accompanied by an image of the card." },
-];
-
 export default function Docs() {
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
-      <aside className="order-2 flex flex-col gap-4 lg:order-1">
-        {steps.map(({ icon: Icon, title, text }) => (
-          <article key={title} className={box}>
-            <h2 className={heading}><Icon {...ic} className="text-pulse" />{title}</h2>
-            <p className={copy}>{text}</p>
-          </article>
-        ))}
-      </aside>
-      <div className="order-1 grid min-w-0 gap-4 sm:grid-cols-2 lg:order-2 lg:grid-cols-1 xl:grid-cols-2">
-      <header className={`${box} sm:col-span-2 lg:col-span-1 xl:col-span-2`}>
+    <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
+      <header className={`${box} sm:col-span-2`}>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-pulse">Reference</p>
         <h1 className="mt-2 text-4xl font-bold tracking-tight">Docs</h1>
         <p className={copy}>How the daily digest is built, cited, and published.</p>
@@ -59,7 +44,6 @@ export default function Docs() {
         <p className={copy}>Vercel runs the pulse job at 07:00 UTC. The request must carry the cron secret. The job writes one JSON file per day and keeps the last 30 days.</p>
       </section>
       <p className="px-1 text-base text-muted">Data by <a className="underline" href="https://brand.coingecko.com/resources/attribution-guide">CoinGecko</a>. Informational only, not financial advice.</p>
-      </div>
     </div>
   );
 }

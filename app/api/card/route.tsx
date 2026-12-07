@@ -41,6 +41,17 @@ function rowsFrom(req: URL): Row[] {
   });
 }
 
+type PremiumCardRow = { symbol: string; bps: number | null };
+
+function premiumRowsFrom(req: URL): PremiumCardRow[] {
+  // row=SYMBOL|bps (bps integer, e.g. 29 = +0.29%; "n/a" when a leg is missing)
+  return req.searchParams.getAll("row").slice(0, 8).map((row) => {
+    const [symbol, bps] = row.split("|");
+    const n = Number(bps);
+    return { symbol: clip(symbol, 12) || "?", bps: bps === "na" || !isFinite(n) ? null : Math.round(n) };
+  });
+}
+
 async function usableLogo(req: Request, raw: string | null): Promise<string | null> {
   const logo = officialLogo(raw);
   if (!logo) return null;
@@ -68,8 +79,35 @@ function LogoMark({ src, size }: { src: string | null; size: number }) {
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const kind = url.searchParams.get("kind") === "digest" ? "digest" : "token";
+  const kindParam = url.searchParams.get("kind");
+  const kind = kindParam === "digest" ? "digest" : kindParam === "premium" ? "premium" : "token";
   const date = clip(url.searchParams.get("date"), 10) || "today";
+
+  if (kind === "premium") {
+    const rows = premiumRowsFrom(url);
+    return new ImageResponse(
+      (
+        <div style={{ position: "relative", width: "100%", height: "100%", display: "flex", flexDirection: "column", background: ink, color: paper, padding: 40, overflow: "hidden" }}>
+          <Waves />
+          <div style={{ display: "flex", fontSize: 20, letterSpacing: 3, color: pulse }}>LONGTAIL PULSE</div>
+          <div style={{ display: "flex", marginTop: 8, fontSize: 40, fontWeight: 700 }}>{date}</div>
+          <div style={{ display: "flex", marginTop: 4, fontSize: 20, color: muted }}>Solana vs global — premium</div>
+          <div style={{ display: "flex", flexDirection: "column", marginTop: 16, background: panel, borderRadius: 20, padding: "6px 28px" }}>
+            {rows.map((r) => (
+              <div key={r.symbol} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 0", fontSize: 24 }}>
+                <div style={{ display: "flex" }}>{r.symbol}</div>
+                <div style={{ display: "flex", color: r.bps == null ? muted : r.bps >= 0 ? lime : pulse }}>
+                  {r.bps == null ? "n/a" : `${r.bps >= 0 ? "+" : ""}${(r.bps / 100).toFixed(2)}%`}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ),
+      { width: 1200, height: 675 },
+    );
+  }
+
   const rows = await Promise.all(rowsFrom(url).map(async (r) => ({ ...r, logo: await usableLogo(req, r.logo) })));
 
   if (kind === "digest") {

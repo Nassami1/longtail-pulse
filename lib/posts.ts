@@ -28,6 +28,15 @@ export function postForDigest(items: PostItem[], base: string, date: string): st
   return `LongTail Pulse ${date} — top Solana long-tail movers:\n${lines.join("\n")}\nFull digest: ${base}/pulse?date=${date}`;
 }
 
+export type PremiumPostRow = { symbol: string; premiumBps: number | null };
+
+export function postForPremium(rows: PremiumPostRow[], base: string, date: string): string {
+  const lines = rows.map((r) =>
+    r.premiumBps == null ? `${r.symbol} n/a` : `${r.symbol} ${r.premiumBps >= 0 ? "+" : ""}${(r.premiumBps / 100).toFixed(2)}%`,
+  );
+  return `LongTail Pulse ${date} — Solana vs global premium:\n${lines.join("\n")}\nFull strip: ${base}/pulse?date=${date} #LongTailPulse`;
+}
+
 function selfCheck() {
   const custom = postFor(
     { rank: 11, symbol: "ZEUS", price: "n/a", chg24h: 0, volume24h: 0, why: "no pool", quoted: false },

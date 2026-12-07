@@ -2,8 +2,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Copy, ImageOff, Plus, Share2, TrendingDown, TrendingUp, X } from "lucide-react";
-import { postFor, postForDigest, xIntent, type PostItem } from "@/lib/posts";
+import { postFor, postForDigest, postForPremium, xIntent, type PostItem } from "@/lib/posts";
 import { fmtBig, fmtUsd } from "@/lib/format";
+
+// Digest + premium refetch every 30 min so the chart stays current without
+// hammering the CoinGecko Pro quota (server caches successes 5 min).
+const REFRESH_MS = 30 * 60 * 1000;
 
 const ic = { size: 16, strokeWidth: 2, "aria-hidden": true } as const;
 
@@ -52,7 +56,6 @@ function PulseInner() {
   const [draft, setDraft] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [origin, setOrigin] = useState("");
 
   useEffect(() => {
     let cancel = false;
@@ -72,6 +75,21 @@ function PulseInner() {
     return () => { cancel = true; };
   }, [date]);
 
+  // Keep the whole chart current: digest + premium refetch every 30 min.
+  // Server caches CoinGecko successes 5 min, so this stays inside the Pro quota.
+  // NOTE: X's web intent cannot attach an image. "Share on X" opens the composer
+  // with the post text; the card image downloads alongside so you can attach it
+  // to the draft in one click.
+  const [premiumTick, setPremiumTick] = useState(0);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => {
+      setPremiumTick((n) => n + 1);
+      setRefreshNote(`Auto-refreshed ${new Date().toLocaleTimeString()}. Next in 30 min.`);
+    }, REFRESH_MS);
+    return () => clearInterval(t);
+  }, []);
+
   // Premium strip: independent fetch, never blocks the digest.
   useEffect(() => {
     let cancel = false;
@@ -85,14 +103,26 @@ function PulseInner() {
       })
       .catch((e) => { if (!cancel) setPremiumError(e instanceof Error ? e.message : "premium unavailable"); });
     return () => { cancel = true; };
-  }, []);
+  }, [premiumTick]);
 
-  useEffect(() => { setOrigin(location.origin); }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const listed = items ? (custom ? [...items, custom] : items) : [];
 
   async function publish(text: string, query: URLSearchParams, filename: string) {
+    return publishWithImage(text, query, filename, null);
+  }
+
+  // "Share on X" cannot attach the image via URL: the web intent accepts text
+  // only. So we download the card image first, then open the composer — the
+  // user attaches the downloaded file to the draft in one click.
+  async function shareWithImage(text: string, query: URLSearchParams, filename: string) {
+    const url = await publishWithImage(text, query, filename, "Opening X — attach the downloaded card image to the draft.");
+    if (!url) return;
+    window.open(xIntent(text), "_blank", "noopener,noreferrer");
+  }
+
+  async function publishWithImage(text: string, query: URLSearchParams, filename: string, okNote: string | null): Promise<string | null> {
     setBusy(true);
     setDraft(text);
     setNote(null);
@@ -110,9 +140,11 @@ function PulseInner() {
       a.href = url;
       a.download = filename;
       a.click();
-      setNote(copied ? "Post copied. Card image downloaded." : "Clipboard blocked. Card image downloaded. The post text is below.");
+      setNote(okNote ?? (copied ? "Post copied. Card image downloaded." : "Clipboard blocked. Card image downloaded. The post text is below."));
+      return url;
     } catch {
       setNote(copied ? "Post copied. Card image failed." : "Could not copy the post or build the card.");
+      return null;
     } finally {
       setBusy(false);
     }
@@ -135,6 +167,12 @@ function PulseInner() {
   function digestQuery(rows: Item[]) {
     const q = new URLSearchParams({ kind: "digest", date });
     for (const m of rows.slice(0, 11)) q.append("row", `${m.symbol}|${m.chg24h}|${m.quoted === false ? "0" : "1"}|${m.logo ?? ""}`);
+    return q;
+  }
+
+  function premiumQuery(rows: PremiumRow[]) {
+    const q = new URLSearchParams({ kind: "premium", date });
+    for (const r of rows.slice(0, 8)) q.append("row", `${r.symbol}|${r.premiumBps == null ? "na" : String(Math.round(r.premiumBps))}`);
     return q;
   }
 
@@ -185,16 +223,26 @@ function PulseInner() {
                 onClick={() => publish(postForDigest(listed, location.origin, date), digestQuery(listed), `longtail-pulse-${date}.png`)}>
                 <Copy {...ic} />Copy full digest
               </button>
-              <a className="inline-flex items-center gap-1.5 rounded-full border border-muted/80 px-3 py-1.5 text-sm hover:border-pulse"
-                href={xIntent(postForDigest(listed, origin, date))} target="_blank" rel="noopener noreferrer">
+              <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border border-muted/80 px-3 py-1.5 text-sm hover:border-pulse disabled:opacity-50"
+                onClick={() => shareWithImage(postForDigest(listed, location.origin, date), digestQuery(listed), `longtail-pulse-${date}.png`)}>
                 <Share2 {...ic} />Share on X
-              </a>
+              </button>
             </>
           )}
         </div>
       </div>
+      <p className="mt-2 text-xs text-muted">
+        Auto-refreshes every 30 min (CoinGecko request limits). Data timestamps are on each citation chip.
+        {refreshNote ? ` ${refreshNote}` : ""}
+      </p>
 
-      <PremiumStrip premium={premium} error={premiumError} />
+      <PremiumStrip
+        premium={premium}
+        error={premiumError}
+        busy={busy}
+        onExport={(rows) => publish(postForPremium(rows, location.origin, date), premiumQuery(rows), `longtail-premium-${date}.png`)}
+        onShare={(rows) => shareWithImage(postForPremium(rows, location.origin, date), premiumQuery(rows), `longtail-premium-${date}.png`)}
+      />
 
       <form onSubmit={addCustom} className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-muted/70 bg-panel px-4 py-3">
         <label htmlFor="custom-symbol" className="text-sm text-muted">11th symbol</label>
@@ -217,13 +265,13 @@ function PulseInner() {
         <Row key={m.rank} m={m} open={open === m.rank} busy={busy}
           onToggle={() => setOpen(open === m.rank ? null : m.rank)}
           onCopy={() => publish(postFor(m, location.origin, date), tokenQuery(m), `longtail-pulse-${m.symbol}.png`)}
-          shareHref={xIntent(postFor(m, origin, date))} />
+          onShare={() => shareWithImage(postFor(m, location.origin, date), tokenQuery(m), `longtail-pulse-${m.symbol}.png`)} />
       ))}
       {custom && (
         <Row m={custom} open={open === custom.rank} busy={busy}
           onToggle={() => setOpen(open === custom.rank ? null : custom.rank)}
           onCopy={() => publish(postFor(custom, location.origin, date), tokenQuery(custom), `longtail-pulse-${custom.symbol}.png`)}
-          shareHref={xIntent(postFor(custom, origin, date))} />
+          onShare={() => shareWithImage(postFor(custom, location.origin, date), tokenQuery(custom), `longtail-pulse-${custom.symbol}.png`)} />
       )}
       </div>
 
@@ -243,18 +291,38 @@ function PulseInner() {
   );
 }
 
-function PremiumStrip({ premium, error }: { premium: { rows: PremiumRow[]; source: string } | null; error: string | null }) {
+function PremiumStrip({ premium, error, busy, onExport, onShare }: {
+  premium: { rows: PremiumRow[]; source: string } | null;
+  error: string | null;
+  busy: boolean;
+  onExport: (rows: PremiumRow[]) => void;
+  onShare: (rows: PremiumRow[]) => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <section className="mt-5 overflow-x-auto rounded-2xl border border-muted/70 bg-panel p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold tracking-tight">Solana vs global — premium</h2>
-          <p className="text-xs text-muted">Same asset, Solana print vs global reference (CoinGecko).</p>
+          <p className="text-xs text-muted">Same asset, Solana print vs global reference (CoinGecko). Auto-refreshes every 30 min (CoinGecko request limits).</p>
         </div>
-        <button className="text-xs text-muted underline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          {open ? "Hide citations" : "Show citations"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {premium && (
+            <>
+              <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border border-muted/80 px-3 py-1.5 text-sm hover:border-pulse disabled:opacity-50"
+                onClick={() => onExport(premium.rows)}>
+                <Copy {...ic} />Export image
+              </button>
+              <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border border-muted/80 px-3 py-1.5 text-sm hover:border-pulse disabled:opacity-50"
+                onClick={() => onShare(premium.rows)}>
+                <Share2 {...ic} />Share on X
+              </button>
+            </>
+          )}
+          <button className="text-xs text-muted underline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            {open ? "Hide citations" : "Show citations"}
+          </button>
+        </div>
       </div>
       {error && <p className="mt-2 text-sm text-pulse">{error}</p>}
       {!error && !premium && <p className="mt-2 text-sm text-muted">Loading premium...</p>}
@@ -308,8 +376,8 @@ function Logo({ symbol, src }: { symbol: string; src: string | null }) {  const 
   );
 }
 
-function Row({ m, open, busy, onToggle, onCopy, shareHref }: {
-  m: Item; open: boolean; busy: boolean; onToggle: () => void; onCopy: () => void; shareHref: string;
+function Row({ m, open, busy, onToggle, onCopy, onShare }: {
+  m: Item; open: boolean; busy: boolean; onToggle: () => void; onCopy: () => void; onShare: () => void;
 }) {
   const unquoted = m.quoted === false;
   return (
@@ -346,9 +414,9 @@ function Row({ m, open, busy, onToggle, onCopy, shareHref }: {
             <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border border-muted/80 px-3 py-1.5 text-sm hover:border-pulse disabled:opacity-50" onClick={onCopy}>
               <Copy {...ic} />Copy post
             </button>
-            <a className="inline-flex items-center gap-1.5 rounded-full border border-muted/80 px-3 py-1.5 text-sm hover:border-pulse" href={shareHref} target="_blank" rel="noopener noreferrer">
+            <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border border-muted/80 px-3 py-1.5 text-sm hover:border-pulse disabled:opacity-50" onClick={onShare}>
               <Share2 {...ic} />Share on X
-            </a>
+            </button>
           </div>
         </div>
       )}
